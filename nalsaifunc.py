@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import vapoursynth as vs
 from vapoursynth import core
 
@@ -11,13 +13,14 @@ def EdgeChromaFix(
     left: int = 0,
     top: int = 0,
     bottom: int = 0,
+    planes: Sequence[int] = (2,),
 ) -> vs.VideoNode:
     """Fix chroma bleeding at the edges of a clip by replacing the bad area
     with a stretched copy of the last clean chroma pixels.
 
     Commonly needed for Hi8 tapes from some Sony camcorders, which show a
-    wrong-colour strip at the right edge. Both chroma planes are fixed while
-    luma and alpha (if present) are passed through untouched.
+    wrong-colour strip at the right edge. Only the chroma planes listed in
+    ``planes`` are fixed; luma is always passed through untouched.
 
     The input must be YUV — any bit depth (integer or float) and any chroma
     subsampling from 4:4:4 down to 4:1:0 work. All sizes are given in actual
@@ -39,6 +42,8 @@ def EdgeChromaFix(
         top: Height of the bad chroma area at the top edge, in luma pixels.
         bottom: Height of the bad chroma area at the bottom edge, in luma
             pixels.
+        planes: Chroma plane indices to fix; ``2`` (V) for the typical Sony
+            Hi8 defect, ``[1, 2]`` to fix both U and V.
     """
     fmt = source.format
     if fmt is None or fmt.color_family != vs.YUV:
@@ -55,6 +60,14 @@ def EdgeChromaFix(
             )
     if not isinstance(size, int) or size < 1:
         raise ValueError(f"EdgeChromaFix: 'size' must be a positive integer, got {size!r}")
+    try:
+        plane_set = {int(p) for p in planes}
+    except (TypeError, ValueError):
+        raise ValueError(f"EdgeChromaFix: 'planes' must be a sequence of plane indices, got {planes!r}")
+    if not plane_set or not plane_set <= {1, 2}:
+        raise ValueError(
+            f"EdgeChromaFix: 'planes' must only contain the chroma plane indices 1 (U) and 2 (V), got {sorted(plane_set)}"
+        )
 
     if not any(sides.values()):
         return source
@@ -141,10 +154,16 @@ def EdgeChromaFix(
         snap(bottom, luma_h, chroma_h, from_start=False),
     )
 
-    fixed_u = fix_plane(u_plane, *amounts, size_h, size_v)
-    fixed_v = fix_plane(v_plane, *amounts, size_h, size_v)
+    sources = {1: u_plane, 2: v_plane}
+    fixed = {
+        p: fix_plane(sources[p], *amounts, size_h, size_v) for p in plane_set
+    }
 
     if fmt.num_planes == 4:
         alpha = core.std.ShufflePlanes(source, 3, vs.GRAY)
-        return core.std.ShufflePlanes([source, fixed_u, fixed_v, alpha], [0, 0, 0, 0], fmt.id)
-    return core.std.ShufflePlanes([source, fixed_u, fixed_v], [0, 0, 0], vs.YUV)
+        return core.std.ShufflePlanes(
+            [source, fixed.get(1, u_plane), fixed.get(2, v_plane), alpha], [0, 0, 0, 0], fmt.id
+        )
+    return core.std.ShufflePlanes(
+        [source, fixed.get(1, u_plane), fixed.get(2, v_plane)], [0, 0, 0], vs.YUV
+    )
