@@ -15,6 +15,7 @@ EdgeChromaFix(clip, right=14, size=4, kernel=core.resize.Spline36, left=0, top=0
 - `kernel`: resizer used to stretch the clean strip.
 - `planes`: which chroma planes to fix — `2` (V, the default, matching the typical Sony Hi8 defect) or `[1, 2]` for both U and V.
 - The clip must be YUV (any bit depth, any chroma subsampling from 4:4:4 down to 4:1:0); sizes are always given in image pixels and are converted to whole chroma samples automatically, snapping outward so the requested area is fully covered.
+- Tests: `python tests/test_edgechromafix.py` (needs `vapoursynth` and `numpy`).
 
 | original | fixed |
 |-|-|
