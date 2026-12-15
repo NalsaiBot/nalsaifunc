@@ -42,8 +42,8 @@ def EdgeChromaFix(
         top: Height of the bad chroma area at the top edge, in luma pixels.
         bottom: Height of the bad chroma area at the bottom edge, in luma
             pixels.
-        planes: Chroma plane indices to fix; ``2`` (V) for the typical Sony
-            Hi8 defect, ``[1, 2]`` to fix both U and V.
+        planes: Chroma plane index or indices to fix; ``2`` (V) for the typical
+            Sony Hi8 defect, ``[1, 2]`` to fix both U and V.
     """
     fmt = source.format
     if fmt is None or fmt.color_family != vs.YUV:
@@ -60,10 +60,12 @@ def EdgeChromaFix(
             )
     if not isinstance(size, int) or size < 1:
         raise ValueError(f"EdgeChromaFix: 'size' must be a positive integer, got {size!r}")
+    if isinstance(planes, int):
+        planes = [planes]
     try:
         plane_set = {int(p) for p in planes}
     except (TypeError, ValueError):
-        raise ValueError(f"EdgeChromaFix: 'planes' must be a sequence of plane indices, got {planes!r}")
+        raise ValueError(f"EdgeChromaFix: 'planes' must be a plane index or a sequence of plane indices, got {planes!r}")
     if not plane_set or not plane_set <= {1, 2}:
         raise ValueError(
             f"EdgeChromaFix: 'planes' must only contain the chroma plane indices 1 (U) and 2 (V), got {sorted(plane_set)}"
